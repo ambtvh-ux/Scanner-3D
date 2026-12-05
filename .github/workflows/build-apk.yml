@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write   # para publicar o .apk na página de Releases
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,7 +23,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :core:test :app:assembleDebug
+      - name: Renomear APK
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/debug/app-debug.apk "scanner3d-v$VERSION-build${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: scanner3d-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: scanner3d-*.apk
+      - name: Publicar em Releases (baixe direto no celular)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION}-build${{ github.run_number }}"
+          gh release create "$TAG" scanner3d-*.apk \
+            --title "Scanner 3D v${VERSION} (build ${{ github.run_number }})" \
+            --notes "Abra este link no celular, baixe o arquivo .apk e instale (permita 'instalar apps desconhecidos')." \
+            --target "${{ github.sha }}"

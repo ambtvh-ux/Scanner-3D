@@ -50,6 +50,6 @@ Os testes do núcleo rodam sem Android: `./gradlew :core:test`.
 
 ## APK automático
 
-A cada envio para o GitHub, o workflow `.github/workflows/build-apk.yml` roda os testes e gera
-o `app-debug.apk` (aba Actions → último build → Artifacts). Para instalar no celular, abra o
-arquivo `.apk` e permita "instalar apps desconhecidos" quando o Android pedir.
+A cada envio para o GitHub, o workflow `.github/workflows/build-apk.yml` roda os testes, gera
+o `.apk` e publica na página **Releases** do repositório. No celular, abra a release mais nova,
+baixe o `.apk` e permita "instalar apps desconhecidos" quando o Android pedir.
