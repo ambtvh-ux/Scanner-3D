@@ -22,8 +22,15 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.NotYetAvailableException
-import com.google.ar.core.exceptions.UnavailableException
+import com.google.ar.core.exceptions.UnavailableApkTooOldException
+import com.google.ar.core.exceptions.UnavailableArcoreNotInstalledException
+import com.google.ar.core.exceptions.UnavailableDeviceNotCompatibleException
+import com.google.ar.core.exceptions.UnavailableSdkTooOldException
+import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
+import android.content.ClipData
+import android.content.ClipboardManager
 import com.scanner3d.core.export.ExportFormat
 import com.scanner3d.core.fusion.DepthFrame
 import com.scanner3d.core.fusion.Intrinsics
@@ -76,6 +83,7 @@ class MainActivity : AppCompatActivity(), GLSurfaceView.Renderer {
             btnExport.isEnabled = !scanning && scan.framesIntegrated > 0
         }
         btnExport.setOnClickListener { chooseFormatsAndExport() }
+        showLastCrashIfAny()
         findViewById<Button>(R.id.btnReset).setOnClickListener {
             scanning = false
             scan.reset()
@@ -93,11 +101,13 @@ class MainActivity : AppCompatActivity(), GLSurfaceView.Renderer {
         }
         if (session == null) {
             try {
-                if (ArCoreApk.getInstance().requestInstall(this, !installRequested) ==
-                    ArCoreApk.InstallStatus.INSTALL_REQUESTED
-                ) {
-                    installRequested = true
-                    return
+                when (ArCoreApk.getInstance().requestInstall(this, !installRequested)) {
+                    ArCoreApk.InstallStatus.INSTALL_REQUESTED -> {
+                        // O Android abre a Play Store para instalar o "Google Play Services para RA" (ARCore).
+                        installRequested = true
+                        return
+                    }
+                    else -> Unit
                 }
                 val s = Session(this)
                 if (!s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
@@ -113,13 +123,51 @@ class MainActivity : AppCompatActivity(), GLSurfaceView.Renderer {
                 }
                 s.configure(config)
                 session = s
-            } catch (e: UnavailableException) {
-                status.text = "ARCore indisponível: ${e.message}"
+            } catch (e: Exception) {
+                status.text = arcoreErrorMessage(e)
                 return
             }
         }
-        session?.resume()
+        try {
+            session?.resume()
+        } catch (e: CameraNotAvailableException) {
+            status.text = "A câmera está ocupada por outro app. Feche os outros apps de câmera e abra de novo."
+            session = null
+            return
+        } catch (e: Exception) {
+            status.text = "Não consegui iniciar a câmera: ${e.message}"
+            return
+        }
         surface.onResume()
+    }
+
+    private fun arcoreErrorMessage(e: Exception): String = when (e) {
+        is UnavailableDeviceNotCompatibleException ->
+            "Este celular não é compatível com o ARCore do Google, que o app usa para medir profundidade. " +
+                "Veja a lista em developers.google.com/ar/devices"
+        is UnavailableUserDeclinedInstallationException, is UnavailableArcoreNotInstalledException ->
+            "O app precisa do \"Google Play Services para RA\" (ARCore). Instale pela Play Store e abra o app de novo."
+        is UnavailableApkTooOldException ->
+            "Atualize o \"Google Play Services para RA\" na Play Store e abra o app de novo."
+        is UnavailableSdkTooOldException -> "Esta versão do app está desatualizada para o seu ARCore."
+        else -> "ARCore indisponível: ${e.javaClass.simpleName} ${e.message ?: ""}"
+    }
+
+    private fun showLastCrashIfAny() {
+        val file = ScannerApp.crashFile(application)
+        if (!file.exists()) return
+        val text = file.readText()
+        file.delete()
+        AlertDialog.Builder(this)
+            .setTitle("O app fechou da última vez")
+            .setMessage("Copie este erro e envie para correção:\n\n" + text.take(1500))
+            .setPositiveButton("Copiar erro") { _, _ ->
+                val cm = getSystemService(ClipboardManager::class.java)
+                cm.setPrimaryClip(ClipData.newPlainText("erro", text))
+                Toast.makeText(this, "Erro copiado", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Fechar", null)
+            .show()
     }
 
     override fun onPause() {
@@ -171,9 +219,13 @@ class MainActivity : AppCompatActivity(), GLSurfaceView.Renderer {
             setStatus(getString(R.string.hint_find_surface))
             return
         }
-        handleTap(frame)
-        if (scanning) integrateDepth(frame)
-        updateStatus(s)
+        try {
+            handleTap(frame)
+            if (scanning) integrateDepth(frame)
+            updateStatus(s)
+        } catch (e: Exception) {
+            setStatus("Erro: ${e.javaClass.simpleName} ${e.message ?: ""}")
+        }
     }
 
     private fun handleTap(frame: Frame) {

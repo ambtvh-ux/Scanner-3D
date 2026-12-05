@@ -13,9 +13,10 @@ android {
         applicationId = "com.scanner3d.app"
         minSdk = 26          // ARCore Depth exige Android 7+; 26 simplifica APIs
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
     }
+    buildFeatures { buildConfig = true }
     buildTypes {
         release { isMinifyEnabled = false }
     }
