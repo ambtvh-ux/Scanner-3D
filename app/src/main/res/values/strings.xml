@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Scanner 3D</string>
+    <string name="hint_find_surface">Mova o celular devagar para achar a mesa…</string>
+    <string name="hint_tap">Toque no objeto (sobre a mesa) para posicionar a área de escaneamento</string>
+    <string name="hint_scanning">Escaneando: dê a volta no objeto devagar (%1$d quadros)</string>
+    <string name="hint_paused">Pausado (%1$d quadros). Exporte ou continue.</string>
+    <string name="start">Iniciar</string>
+    <string name="pause">Pausar</string>
+    <string name="export">Exportar</string>
+    <string name="reset">Recomeçar</string>
+    <string name="no_depth">Este celular não suporta a Depth API do ARCore.</string>
+    <string name="export_title">Formatos para exportar</string>
+    <string name="processing">Gerando malha…</string>
+    <string name="empty_mesh">Nada escaneado ainda.</string>
+</resources>
