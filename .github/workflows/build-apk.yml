@@ -14,7 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      # O runner do GitHub já vem com o Android SDK instalado (ANDROID_HOME).
       - uses: gradle/actions/setup-gradle@v4
       - name: Testes do núcleo + APK
         run: |
